@@ -1,0 +1,37 @@
+// use prisma-8
+model User {
+  id          Int          @id @default(autoincrement())
+  email       String       @unique
+  password    String
+  reminders   Reminder[]
+  collections Collection[]
+  userConfirm Boolean      @default(false)
+  createdAt   DateTime     @default(now()) @onCreate(now())
+}
+
+model Reminder {
+  id                   Int         @id @default(autoincrement())
+  title                String
+  link                 String?
+  message              String
+  scheduledAt          DateTime?
+  user                 User?       @relation(fields: [userId], references: [id])
+  collection           Collection? @relation(fields: [collectionId], references: [id])
+  userId               Int?
+  collectionId         Int?
+  quickReminderEmail   String?
+  quickReminderConfirm Boolean     @default(false)
+  createdAt            DateTime    @default(now()) @onCreate(now())
+}
+
+model Collection {
+  id          Int        @id @default(autoincrement())
+  title       String
+  description String
+  scheduledAt DateTime
+  reminders   Reminder[]
+  userId      Int
+  user        User       @relation(fields: [userId], references: [id])
+  createdAt   DateTime   @default(now()) @onCreate(now())
+  updatedAt   DateTime   @onUpdate(now())
+}
