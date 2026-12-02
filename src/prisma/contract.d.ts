@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'093781255275a4de9ec68b2c026f24dbf01dd54f2cad0b8226e678e8dce3f331'>;
+  StorageHashBase<'d4b6f275d5909fb274807ad7d916d6cf1b6bd2e3ac5eb4d8acdc813c44bb7b33'>;
 export type ExecutionHash =
   ExecutionHashBase<'35151c5c047a01fb44baa0b0fa8e93ecd22ebaff01bb06744dc9193eed055121'>;
 export type ProfileHash =
@@ -318,18 +318,15 @@ export namespace Models {
   };
   export type public_Reminder = {
     collectionId: FieldOutputTypes['public']['Reminder']['collectionId'];
+    content: FieldOutputTypes['public']['Reminder']['content'];
     createdAt: FieldOutputTypes['public']['Reminder']['createdAt'];
     id: FieldOutputTypes['public']['Reminder']['id'];
-    link: FieldOutputTypes['public']['Reminder']['link'];
-    message: FieldOutputTypes['public']['Reminder']['message'];
     quickReminderConfirm: FieldOutputTypes['public']['Reminder']['quickReminderConfirm'];
     quickReminderEmail: FieldOutputTypes['public']['Reminder']['quickReminderEmail'];
     scheduledAt: FieldOutputTypes['public']['Reminder']['scheduledAt'];
     title: FieldOutputTypes['public']['Reminder']['title'];
-    userId: FieldOutputTypes['public']['Reminder']['userId'];
     collection: public_Collection | null;
-    user: public_User | null;
-    readonly [RelationKeys]?: 'collection' | 'user';
+    readonly [RelationKeys]?: 'collection';
   };
   export type public_User = {
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
@@ -338,8 +335,7 @@ export namespace Models {
     password: FieldOutputTypes['public']['User']['password'];
     userConfirm: FieldOutputTypes['public']['User']['userConfirm'];
     collections: public_Collection[];
-    reminders: public_Reminder[];
-    readonly [RelationKeys]?: 'collections' | 'reminders';
+    readonly [RelationKeys]?: 'collections';
   };
 }
 
@@ -455,6 +451,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly content: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -471,18 +473,6 @@ type ContractBase = Omit<
                     readonly kind: 'function';
                     readonly expression: 'autoincrement()';
                   };
-                  readonly many: false;
-                };
-                readonly link: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
-                readonly message: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
                   readonly many: false;
                 };
                 readonly quickReminderConfirm: {
@@ -514,12 +504,6 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly userId: {
-                  readonly dataType: 'pg/int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
@@ -530,26 +514,8 @@ type ContractBase = Omit<
                   readonly columns: readonly ['collectionId'];
                   readonly unique: false;
                 },
-                {
-                  readonly name: 'Reminder_userId_idx_a489d58a';
-                  readonly prefix: 'Reminder_userId_idx';
-                  readonly columns: readonly ['userId'];
-                  readonly unique: false;
-                },
               ];
               foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'Reminder';
-                    readonly columns: readonly ['userId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'User';
-                    readonly columns: readonly ['id'];
-                  };
-                },
                 {
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -719,6 +685,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly content: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -730,14 +700,6 @@ type ContractBase = Omit<
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly link: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly message: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly quickReminderConfirm: {
                 readonly nullable: false;
@@ -759,10 +721,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly userId: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
             };
             readonly relations: {
               readonly collection: {
@@ -777,30 +735,19 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
-              readonly user: {
-                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
-                readonly cardinality: 'N:1';
-                readonly nullable: true;
-                readonly on: {
-                  readonly localFields: readonly ['userId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
             };
             readonly storage: {
               readonly table: 'Reminder';
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly collectionId: { readonly column: 'collectionId' };
+                readonly content: { readonly column: 'content' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
-                readonly link: { readonly column: 'link' };
-                readonly message: { readonly column: 'message' };
                 readonly quickReminderConfirm: { readonly column: 'quickReminderConfirm' };
                 readonly quickReminderEmail: { readonly column: 'quickReminderEmail' };
                 readonly scheduledAt: { readonly column: 'scheduledAt' };
                 readonly title: { readonly column: 'title' };
-                readonly userId: { readonly column: 'userId' };
               };
             };
           };
@@ -836,17 +783,6 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'Collection';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['userId'];
-                };
-              };
-              readonly reminders: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Reminder';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
