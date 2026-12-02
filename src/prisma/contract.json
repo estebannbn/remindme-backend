@@ -152,6 +152,13 @@
                   "kind": "scalar"
                 }
               },
+              "content": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -166,20 +173,6 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              },
-              "link": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              },
-              "message": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -213,13 +206,6 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
-              },
-              "userId": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
               }
             },
             "relations": {
@@ -238,22 +224,6 @@
                   "model": "Collection",
                   "namespace": "public"
                 }
-              },
-              "user": {
-                "cardinality": "N:1",
-                "nullable": true,
-                "on": {
-                  "localFields": [
-                    "userId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "User",
-                  "namespace": "public"
-                }
               }
             },
             "storage": {
@@ -261,17 +231,14 @@
                 "collectionId": {
                   "column": "collectionId"
                 },
+                "content": {
+                  "column": "content"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
                 "id": {
                   "column": "id"
-                },
-                "link": {
-                  "column": "link"
-                },
-                "message": {
-                  "column": "message"
                 },
                 "quickReminderConfirm": {
                   "column": "quickReminderConfirm"
@@ -284,9 +251,6 @@
                 },
                 "title": {
                   "column": "title"
-                },
-                "userId": {
-                  "column": "userId"
                 }
               },
               "namespaceId": "public",
@@ -347,21 +311,6 @@
                 },
                 "to": {
                   "model": "Collection",
-                  "namespace": "public"
-                }
-              },
-              "reminders": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "userId"
-                  ]
-                },
-                "to": {
-                  "model": "Reminder",
                   "namespace": "public"
                 }
               }
@@ -497,6 +446,11 @@
                   "dataType": "pg/int4",
                   "nullable": true
                 },
+                "content": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -516,16 +470,6 @@
                     "expression": "autoincrement()",
                     "kind": "function"
                   },
-                  "nullable": false
-                },
-                "link": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": true
-                },
-                "message": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "quickReminderConfirm": {
@@ -554,33 +498,9 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
-                },
-                "userId": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "nullable": true
                 }
               },
               "foreignKeys": [
-                {
-                  "index": {
-                    "name": "Reminder_userId_idx_a489d58a"
-                  },
-                  "source": {
-                    "columns": [
-                      "userId"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "Reminder"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "User"
-                  }
-                },
                 {
                   "index": {
                     "name": "Reminder_collectionId_idx_b344fc1a"
@@ -608,14 +528,6 @@
                   ],
                   "name": "Reminder_collectionId_idx_b344fc1a",
                   "prefix": "Reminder_collectionId_idx",
-                  "unique": false
-                },
-                {
-                  "columns": [
-                    "userId"
-                  ],
-                  "name": "Reminder_userId_idx_a489d58a",
-                  "prefix": "Reminder_userId_idx",
                   "unique": false
                 }
               ],
@@ -690,7 +602,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "093781255275a4de9ec68b2c026f24dbf01dd54f2cad0b8226e678e8dce3f331"
+    "storageHash": "d4b6f275d5909fb274807ad7d916d6cf1b6bd2e3ac5eb4d8acdc813c44bb7b33"
   },
   "execution": {
     "executionHash": "35151c5c047a01fb44baa0b0fa8e93ecd22ebaff01bb06744dc9193eed055121",
