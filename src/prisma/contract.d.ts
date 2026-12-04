@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d4b6f275d5909fb274807ad7d916d6cf1b6bd2e3ac5eb4d8acdc813c44bb7b33'>;
+  StorageHashBase<'87decff932ed9ba7d3c14a0796e03a9cb8c2247cdcae70df4642df045f9b1050'>;
 export type ExecutionHash =
-  ExecutionHashBase<'35151c5c047a01fb44baa0b0fa8e93ecd22ebaff01bb06744dc9193eed055121'>;
+  ExecutionHashBase<'5bd05a5b63c8bdd7035354379451a41a47ec27150a2e59dd19dd8369d8bfc164'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -408,6 +408,7 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
@@ -419,7 +420,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['userId', 'title'] }];
               indexes: readonly [
                 {
                   readonly name: 'Collection_userId_idx_a489d58a';
@@ -856,6 +857,11 @@ type ContractBase = Omit<
           };
         },
         {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
           readonly onUpdate: {
             readonly id: 'timestampNow';
             readonly kind: 'generator';

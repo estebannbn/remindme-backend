@@ -5,6 +5,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { UsersModule } from './users/users.module.js';
 import { RemindersModule } from './reminders/reminders.module.js';
+import { CollectionsModule } from './collections/collections.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -20,6 +21,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     UsersModule,
     RemindersModule,
+    CollectionsModule,
   ],
   controllers: [AppController],
   providers: [

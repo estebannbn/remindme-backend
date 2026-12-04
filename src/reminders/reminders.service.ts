@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateQuickReminderDto } from './reminders.schemas.js';
+import type { QuickReminderDto, StandardReminderDto } from './reminders.schemas.js';
 
 export interface QuickReminderResponse {
   id: number;
@@ -12,11 +12,19 @@ export interface QuickReminderResponse {
   createdAt: Date;
 }
 
+export interface StandardReminderResponse {
+  id: number;
+  title: string;
+  content: string;
+  collectionId: number | null;
+  createdAt: Date;
+}
+
 @Injectable()
 export class RemindersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  createQuickReminder(dto: CreateQuickReminderDto): Promise<QuickReminderResponse> {
+  createQuickReminder(dto: QuickReminderDto): Promise<QuickReminderResponse> {
     return this.prisma.orm.public.Reminder
       .select(
         'id',
@@ -33,5 +41,31 @@ export class RemindersService {
         scheduledAt: new Date(dto.scheduledAt),
         quickReminderEmail: dto.quickReminderEmail,
       });
+  }
+
+  createStandardReminder(dto: StandardReminderDto): Promise<StandardReminderResponse> {
+    return this.prisma.orm.public.Reminder
+      .select(
+        'id',
+        'title',
+        'content',
+        'collectionId',
+        'createdAt',
+      )
+      .create({
+        title: dto.title,
+        content: dto.content,
+        collectionId: dto.collectionId,
+      });
+  }
+
+  async deleteReminder(id: number): Promise<void> {
+    const deleted = await this.prisma.orm.public.Reminder
+      .where({ id })
+      .delete();
+
+    if (deleted === null) {
+      throw new NotFoundException(`Reminder with id ${id} not found`);
+    }
   }
 }

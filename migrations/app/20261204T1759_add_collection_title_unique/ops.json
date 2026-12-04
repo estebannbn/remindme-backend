@@ -1,0 +1,418 @@
+[
+  {
+    "id": "renameColumn.Reminder.link",
+    "label": "Rename column \"Reminder\".\"link\" to \"content\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "content",
+        "table": "Reminder"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"link\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "link"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"link\" on \"Reminder\""
+        }
+      },
+      {
+        "description": "ensure column \"content\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "content"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"content\" on \"Reminder\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename column \"link\" to \"content\"",
+        "sql": "ALTER TABLE \"public\".\"Reminder\" RENAME COLUMN \"link\" TO \"content\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"content\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "content"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"content\" on \"Reminder\""
+        }
+      },
+      {
+        "description": "verify column \"link\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "link"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"link\" on \"Reminder\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.Reminder.Reminder_userId_fkey",
+    "label": "Drop constraint \"Reminder_userId_fkey\" on \"Reminder\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Reminder_userId_fkey",
+        "table": "Reminder"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Reminder_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Reminder_userId_fkey",
+          "public",
+          "\"public\".\"Reminder\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"Reminder_userId_fkey\" on \"Reminder\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"Reminder_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Reminder\" DROP CONSTRAINT \"Reminder_userId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"Reminder_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Reminder_userId_fkey",
+          "public",
+          "\"public\".\"Reminder\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Reminder_userId_fkey\" on \"Reminder\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.Reminder.message",
+    "label": "Drop column \"message\" from \"Reminder\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "message",
+        "table": "Reminder"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"message\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "message"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"message\" on \"Reminder\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"message\"",
+        "sql": "ALTER TABLE \"public\".\"Reminder\" DROP COLUMN \"message\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"message\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "message"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"message\" on \"Reminder\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.Reminder.Reminder_userId_idx_a489d58a",
+    "label": "Drop index \"Reminder_userId_idx_a489d58a\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Reminder_userId_idx_a489d58a",
+        "table": "Reminder"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Reminder_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Reminder_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"Reminder_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"Reminder_userId_idx_a489d58a\"",
+        "sql": "DROP INDEX \"public\".\"Reminder_userId_idx_a489d58a\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Reminder_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Reminder_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Reminder_userId_idx_a489d58a\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.Reminder.userId",
+    "label": "Drop column \"userId\" from \"Reminder\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "userId",
+        "table": "Reminder"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"userId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "userId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"userId\" on \"Reminder\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"userId\"",
+        "sql": "ALTER TABLE \"public\".\"Reminder\" DROP COLUMN \"userId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"userId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "userId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"userId\" on \"Reminder\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "setDefault.Collection.updatedAt",
+    "label": "Set default on \"Collection\".\"updatedAt\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "updatedAt",
+        "table": "Collection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"updatedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Collection",
+          "updatedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"updatedAt\" on \"Collection\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"updatedAt\"",
+        "sql": "ALTER TABLE \"public\".\"Collection\" ALTER COLUMN \"updatedAt\" SET DEFAULT (now())"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.Reminder.content",
+    "label": "Set NOT NULL on \"Reminder\".\"content\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "content",
+        "table": "Reminder"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"content\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "content"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"content\" on \"Reminder\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"content\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"Reminder\" WHERE \"content\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "Reminder",
+            "column": "content",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"content\"",
+        "sql": "ALTER TABLE \"public\".\"Reminder\" ALTER COLUMN \"content\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"content\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Reminder",
+          "content",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Collection.Collection_userId_title_key",
+    "label": "Add unique constraint on \"Collection\" (userId, title)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Collection_userId_title_key",
+        "table": "Collection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Collection_userId_title_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Collection_userId_title_key",
+          "public",
+          "\"public\".\"Collection\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Collection_userId_title_key\" on \"Collection\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Collection_userId_title_key\"",
+        "sql": "ALTER TABLE \"public\".\"Collection\" ADD CONSTRAINT \"Collection_userId_title_key\" UNIQUE (\"userId\", \"title\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Collection_userId_title_key\" exists on (userId, title)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Collection_userId_title_key",
+          "public",
+          "\"public\".\"Collection\"",
+          "u",
+          "[\"userId\",\"title\"]"
+        ]
+      }
+    ]
+  }
+]

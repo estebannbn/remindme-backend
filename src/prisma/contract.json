@@ -390,6 +390,10 @@
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
                   "nullable": false,
                   "typeParams": {
                     "precision": 3
@@ -437,7 +441,14 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "userId",
+                    "title"
+                  ]
+                }
+              ]
             },
             "Reminder": {
               "columns": {
@@ -602,10 +613,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d4b6f275d5909fb274807ad7d916d6cf1b6bd2e3ac5eb4d8acdc813c44bb7b33"
+    "storageHash": "87decff932ed9ba7d3c14a0796e03a9cb8c2247cdcae70df4642df045f9b1050"
   },
   "execution": {
-    "executionHash": "35151c5c047a01fb44baa0b0fa8e93ecd22ebaff01bb06744dc9193eed055121",
+    "executionHash": "5bd05a5b63c8bdd7035354379451a41a47ec27150a2e59dd19dd8369d8bfc164",
     "mutations": {
       "defaults": [
         {
@@ -623,6 +634,13 @@
           }
         },
         {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
           "onUpdate": {
             "id": "timestampNow",
             "kind": "generator",
