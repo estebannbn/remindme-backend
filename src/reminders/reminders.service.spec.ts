@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RemindersService } from './reminders.service.js';
 
@@ -6,11 +7,14 @@ describe('RemindersService', () => {
   let service: RemindersService;
   const mockCreate = vi.fn();
   const mockSelect = vi.fn(() => ({ create: mockCreate }));
+  const mockDelete = vi.fn();
+  const mockWhere = vi.fn(() => ({ delete: mockDelete }));
   const mockPrismaService = {
     orm: {
       public: {
         Reminder: {
           select: mockSelect,
+          where: mockWhere,
         },
       },
     },
@@ -69,5 +73,54 @@ describe('RemindersService', () => {
       scheduledAt: new Date('2026-12-03T10:00:00.000Z'),
       quickReminderEmail: 'alice@example.com',
     });
+  });
+
+  it('creates a standard reminder in the specified collection', async () => {
+    const response = {
+      id: 2,
+      title: 'Submit report',
+      content: 'Send the weekly report',
+      collectionId: 5,
+      createdAt: new Date('2026-12-02T00:00:00.000Z'),
+    };
+    mockCreate.mockResolvedValue(response);
+
+    await expect(
+      service.createStandardReminder({
+        collectionId: 5,
+        title: 'Submit report',
+        content: 'Send the weekly report',
+      }),
+    ).resolves.toEqual(response);
+
+    expect(mockSelect).toHaveBeenCalledWith(
+      'id',
+      'title',
+      'content',
+      'collectionId',
+      'createdAt',
+    );
+    expect(mockCreate).toHaveBeenCalledWith({
+      title: 'Submit report',
+      content: 'Send the weekly report',
+      collectionId: 5,
+    });
+  });
+
+  it('deletes a reminder by id', async () => {
+    mockDelete.mockResolvedValue({ id: 7 });
+
+    await expect(service.deleteReminder(7)).resolves.toBeUndefined();
+
+    expect(mockWhere).toHaveBeenCalledWith({ id: 7 });
+    expect(mockDelete).toHaveBeenCalledOnce();
+  });
+
+  it('throws NotFoundException when the reminder does not exist', async () => {
+    mockDelete.mockResolvedValue(null);
+
+    await expect(service.deleteReminder(404)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 });

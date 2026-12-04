@@ -29,5 +29,7 @@ model Collection {
   userId      Int
   user        User       @relation(fields: [userId], references: [id])
   createdAt   DateTime   @default(now()) @onCreate(now())
-  updatedAt   DateTime   @onUpdate(now())
+  updatedAt   DateTime   @default(now()) @onCreate(now()) @onUpdate(now())
+
+  @@unique([userId, title])
 }

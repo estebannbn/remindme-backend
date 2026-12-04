@@ -1,5 +1,6 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { isPostgresUniqueViolation } from '../prisma/is-postgres-unique-violation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { LoginUserDto, RegisterUserDto } from './users.schemas.js';
 
@@ -8,18 +9,6 @@ export interface UserResponse {
   email: string;
   userConfirm: boolean;
   createdAt: Date;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && typeof current === 'object' && current !== null; depth++) {
-    const candidate = current as { sqlState?: unknown; code?: unknown; cause?: unknown };
-    if (candidate.sqlState === '23505' || candidate.code === '23505') {
-      return true;
-    }
-    current = candidate.cause;
-  }
-  return false;
 }
 
 @Injectable()
@@ -40,7 +29,7 @@ export class UsersService {
           password: passwordHash,
         });
     } catch (error) {
-      if (isUniqueViolation(error)) {
+      if (isPostgresUniqueViolation(error)) {
         throw new ConflictException(`Email "${dto.email}" is already registered`);
       }
       throw error;
