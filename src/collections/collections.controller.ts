@@ -1,4 +1,13 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Post,
+} from '@nestjs/common';
 import { CollectionSchema, type CreateCollectionDto } from './collections.schemas.js';
 import { CollectionsService, type CollectionResponse } from './collections.service.js';
 
@@ -13,4 +22,9 @@ export class CollectionsController {
     return this.collectionsService.create(body);
   }
 
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteCollection(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.collectionsService.deleteCollection(id);
+  }
 }

@@ -133,4 +133,24 @@ describe('UsersService', () => {
 
     expect(verifySpy).toHaveBeenCalledWith('password123', undefined);
   });
+
+  it('finds a user by id without selecting the password', async () => {
+    const user: UserResponse = {
+      id: 1,
+      email: 'alice@example.com',
+      userConfirm: true,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    firstMock.mockResolvedValue(user);
+
+    await expect(service.findById(1)).resolves.toEqual(user);
+
+    expect(selectMock).toHaveBeenCalledWith(
+      'id',
+      'email',
+      'userConfirm',
+      'createdAt',
+    );
+    expect(whereMock).toHaveBeenCalledWith({ id: 1 });
+  });
 });

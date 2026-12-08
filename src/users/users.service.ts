@@ -57,4 +57,11 @@ export class UsersService {
     const { password: _password, ...user } = found;
     return user;
   }
+
+  findById(id: number): Promise<UserResponse | null> {
+    return this.prisma.orm.public.User
+      .select('id', 'email', 'userConfirm', 'createdAt')
+      .where({ id })
+      .first();
+  }
 }

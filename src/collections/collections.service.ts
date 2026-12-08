@@ -1,4 +1,8 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { isPostgresUniqueViolation } from '../prisma/is-postgres-unique-violation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateCollectionDto } from './collections.schemas.js';
@@ -41,5 +45,16 @@ export class CollectionsService {
       }
       throw error;
     }
+  }
+
+  async deleteCollection(id: number): Promise<void> {
+    await this.prisma.client.transaction(async (tx) => {
+      await tx.orm.public.Reminder.where({ collectionId: id }).deleteAll();
+      const deleted = await tx.orm.public.Collection.where({ id }).delete();
+
+      if (deleted === null) {
+        throw new NotFoundException(`Collection with id ${id} not found`);
+      }
+    });
   }
 }

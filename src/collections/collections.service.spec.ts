@@ -7,13 +7,35 @@ describe('CollectionsService', () => {
   let service: CollectionsService;
   const createMock = vi.fn();
   const selectMock = vi.fn(() => ({ create: createMock }));
+  const deleteCollectionMock = vi.fn();
+  const deleteAllRemindersMock = vi.fn();
+  const collectionWhereMock = vi.fn(() => ({ delete: deleteCollectionMock }));
+  const reminderWhereMock = vi.fn(() => ({
+    deleteAll: deleteAllRemindersMock,
+  }));
+  const transactionClient = {
+    orm: {
+      public: {
+        Collection: { where: collectionWhereMock },
+        Reminder: { where: reminderWhereMock },
+      },
+    },
+  };
+  const transactionMock = vi.fn(
+    (work: (tx: typeof transactionClient) => Promise<void>) =>
+      work(transactionClient),
+  );
   const mockPrismaService = {
     orm: {
       public: {
         Collection: {
           select: selectMock,
+          where: collectionWhereMock,
         },
       },
+    },
+    client: {
+      transaction: transactionMock,
     },
   };
 
@@ -107,5 +129,27 @@ describe('CollectionsService', () => {
         userId: 1,
       }),
     ).rejects.toBe(error);
+  });
+
+  it('deletes reminders and the collection atomically', async () => {
+    deleteAllRemindersMock.mockResolvedValue(undefined);
+    deleteCollectionMock.mockResolvedValue({ id: 7 });
+
+    await expect(service.deleteCollection(7)).resolves.toBeUndefined();
+
+    expect(transactionMock).toHaveBeenCalledOnce();
+    expect(reminderWhereMock).toHaveBeenCalledWith({ collectionId: 7 });
+    expect(deleteAllRemindersMock).toHaveBeenCalledOnce();
+    expect(collectionWhereMock).toHaveBeenCalledWith({ id: 7 });
+    expect(deleteCollectionMock).toHaveBeenCalledOnce();
+  });
+
+  it('throws NotFoundException when the collection does not exist', async () => {
+    deleteAllRemindersMock.mockResolvedValue(undefined);
+    deleteCollectionMock.mockResolvedValue(null);
+
+    await expect(service.deleteCollection(404)).rejects.toThrow(
+      'Collection with id 404 not found',
+    );
   });
 });

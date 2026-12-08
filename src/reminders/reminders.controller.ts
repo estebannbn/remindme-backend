@@ -1,4 +1,9 @@
 import {
+  AuthenticationGuard,
+  Authenticate,
+  SessionCookieProvider,
+} from '@nestjs/authentication';
+import {
   Body,
   Controller,
   Delete,
@@ -7,6 +12,8 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Get,
+  UseGuards,
 } from '@nestjs/common';
 import type { QuickReminderDto, StandardReminderDto } from './reminders.schemas.js';
 import {
@@ -23,6 +30,20 @@ import {
 export class RemindersController {
   constructor(private readonly remindersService: RemindersService) {}
 
+  @Get('quick')
+  @UseGuards(AuthenticationGuard)
+  @Authenticate({ providers: [SessionCookieProvider] })
+  getRemindersByEmail(): Promise<QuickReminderResponse[]> {
+    return this.remindersService.getRemindersByEmail();
+  }
+
+  @Get(':collectionId')
+  getRemindersByCollectionId(
+    @Param('collectionId', ParseIntPipe) collectionId: number
+  ): Promise<(QuickReminderResponse | StandardReminderResponse)[]> {
+    return this.remindersService.getRemindersByCollectionId(collectionId);
+  }
+
   @Post()
   createQuickReminder(
     @Body({ schema: quickReminderSchema }) body: QuickReminderDto,
@@ -30,7 +51,7 @@ export class RemindersController {
     return this.remindersService.createQuickReminder(body);
   }
 
-  @Post(':idCollection')
+  @Post(':collectionId')
   createStandardReminder(
     @Body({ schema: standardReminderSchema }) body: StandardReminderDto,
   ): Promise<StandardReminderResponse> {

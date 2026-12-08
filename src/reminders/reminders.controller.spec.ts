@@ -1,5 +1,11 @@
+import {
+  AuthenticationModule,
+  SessionService,
+} from '@nestjs/authentication';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
+import { UsersService, type UserResponse } from '../users/users.service.js';
+import { SessionAuth } from '../users/session-auth.provider.js';
 import { RemindersController } from './reminders.controller.js';
 import { quickReminderSchema, standardReminderSchema } from './reminders.schemas.js';
 import {
@@ -12,17 +18,27 @@ describe('RemindersController', () => {
   let controller: RemindersController;
   let moduleRef: TestingModule;
   const mockRemindersService = {
+    getRemindersByCollectionId: vi.fn(),
+    getRemindersByEmail: vi.fn(),
     createQuickReminder: vi.fn(),
     createStandardReminder: vi.fn(),
     deleteReminder: vi.fn(),
+  };
+  const mockUsersService = {
+    findById: vi.fn(),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
 
     moduleRef = await Test.createTestingModule({
+      imports: [AuthenticationModule.forRoot({ globalGuard: false })],
       controllers: [RemindersController],
-      providers: [{ provide: RemindersService, useValue: mockRemindersService }],
+      providers: [
+        { provide: RemindersService, useValue: mockRemindersService },
+        { provide: UsersService, useValue: mockUsersService },
+        SessionAuth,
+      ],
     }).compile();
 
     controller = moduleRef.get<RemindersController>(RemindersController);
@@ -30,6 +46,81 @@ describe('RemindersController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('gets reminders for a collection', async () => {
+    const response: StandardReminderResponse[] = [
+      {
+        id: 2,
+        title: 'Submit report',
+        content: 'Send the weekly report',
+        collectionId: 5,
+        createdAt: new Date('2026-12-02T00:00:00.000Z'),
+      },
+    ];
+    mockRemindersService.getRemindersByCollectionId.mockResolvedValue(response);
+
+    await expect(controller.getRemindersByCollectionId(5)).resolves.toEqual(
+      response,
+    );
+    expect(mockRemindersService.getRemindersByCollectionId).toHaveBeenCalledWith(
+      5,
+    );
+  });
+
+  it('gets quick reminders for the authenticated session user', async () => {
+    const user: UserResponse = {
+      id: 1,
+      email: 'alice@example.com',
+      userConfirm: true,
+      createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    };
+    const response: QuickReminderResponse[] = [
+      {
+        id: 3,
+        title: 'Call the dentist',
+        content: 'Book an appointment',
+        scheduledAt: new Date('2026-12-03T10:00:00.000Z'),
+        quickReminderEmail: user.email,
+        quickReminderConfirm: false,
+        createdAt: new Date('2026-12-02T00:00:00.000Z'),
+      },
+    ];
+    mockUsersService.findById.mockResolvedValue(user);
+    mockRemindersService.getRemindersByEmail.mockResolvedValue(response);
+
+    const issuedSession = await moduleRef
+      .get(SessionService)
+      .create(String(user.id));
+    const [cookiePair] = issuedSession.cookie.split(';');
+    if (!cookiePair) {
+      throw new Error('Session cookie was empty');
+    }
+
+    const app = moduleRef.createNestApplication();
+    try {
+      await app.init();
+
+      await request(app.getHttpServer())
+        .get('/reminders/quick')
+        .set('Cookie', cookiePair)
+        .expect(200)
+        .expect([
+          {
+            ...response[0],
+            scheduledAt: response[0].scheduledAt?.toISOString(),
+            createdAt: response[0].createdAt.toISOString(),
+          },
+        ]);
+      expect(mockRemindersService.getRemindersByEmail).toHaveBeenCalledOnce();
+
+      await request(app.getHttpServer())
+        .get('/reminders/quick')
+        .expect(401);
+      expect(mockRemindersService.getRemindersByEmail).toHaveBeenCalledOnce();
+    } finally {
+      await app.close();
+    }
   });
 
   it('creates a quick reminder with the request body', async () => {
@@ -96,6 +187,42 @@ describe('RemindersController', () => {
         .delete('/reminders/not-an-id')
         .expect(400);
       expect(mockRemindersService.deleteReminder).toHaveBeenCalledTimes(1);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('exposes GET /reminders/:collectionId and validates the collection id', async () => {
+    const response: StandardReminderResponse[] = [
+      {
+        id: 2,
+        title: 'Submit report',
+        content: 'Send the weekly report',
+        collectionId: 5,
+        createdAt: new Date('2026-12-02T00:00:00.000Z'),
+      },
+    ];
+    mockRemindersService.getRemindersByCollectionId.mockResolvedValue(response);
+
+    const app = moduleRef.createNestApplication();
+    try {
+      await app.init();
+
+      await request(app.getHttpServer())
+        .get('/reminders/5')
+        .expect(200)
+        .expect([
+          {
+            ...response[0],
+            createdAt: response[0].createdAt.toISOString(),
+          },
+        ]);
+      expect(mockRemindersService.getRemindersByCollectionId).toHaveBeenCalledWith(5);
+
+      await request(app.getHttpServer())
+        .get('/reminders/not-an-id')
+        .expect(400);
+      expect(mockRemindersService.getRemindersByCollectionId).toHaveBeenCalledTimes(1);
     } finally {
       await app.close();
     }

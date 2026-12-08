@@ -1,3 +1,4 @@
+import { SignInService } from '@nestjs/authentication';
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import {
     loginUserSchema,
@@ -9,7 +10,10 @@ import { UsersService, type UserResponse } from './users.service.js';
 
 @Controller('users')
 export class UsersController {
-    constructor(private readonly usersService: UsersService) { }
+    constructor(
+        private readonly usersService: UsersService,
+        private readonly signInService: SignInService,
+    ) { }
 
     @Post()
     register(@Body({ schema: registerUserSchema }) body: RegisterUserDto): Promise<UserResponse> {
@@ -18,7 +22,15 @@ export class UsersController {
 
     @Post('login')
     @HttpCode(200)
-    login(@Body({ schema: loginUserSchema }) body: LoginUserDto): Promise<UserResponse> {
-        return this.usersService.login(body);
+    async login(@Body({ schema: loginUserSchema }) body: LoginUserDto): Promise<UserResponse> {
+        const user = await this.usersService.login(body);
+        await this.signInService.signIn(String(user.id), { method: 'password' });
+        return user;
+    }
+
+    @Post('logout')
+    @HttpCode(204)
+    async logout(): Promise<void> {
+        await this.signInService.signOut();
     }
 }

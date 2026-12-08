@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { AuthenticationModule, SignInService } from '@nestjs/authentication';
+import request from 'supertest';
 import { UsersController } from './users.controller.js';
 import { loginUserSchema, registerUserSchema } from './users.schemas.js';
 import { UsersService, type UserResponse } from './users.service.js';
@@ -9,13 +11,20 @@ describe('UsersController', () => {
     register: vi.fn(),
     login: vi.fn(),
   };
+  const mockSignInService = {
+    signIn: vi.fn(),
+    signOut: vi.fn(),
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
-      providers: [{ provide: UsersService, useValue: mockUsersService }],
+      providers: [
+        { provide: UsersService, useValue: mockUsersService },
+        { provide: SignInService, useValue: mockSignInService },
+      ],
     }).compile();
 
     controller = module.get<UsersController>(UsersController);
@@ -59,6 +68,84 @@ describe('UsersController', () => {
       email: 'alice@example.com',
       password: 'password123',
     });
+    expect(mockSignInService.signIn).toHaveBeenCalledWith('1', {
+      method: 'password',
+    });
+  });
+
+  it('signs out the current session', async () => {
+    mockSignInService.signOut.mockResolvedValue(true);
+
+    await expect(controller.logout()).resolves.toBeUndefined();
+    expect(mockSignInService.signOut).toHaveBeenCalledOnce();
+  });
+});
+
+describe('users login session cookie', () => {
+  it('sets and clears an HttpOnly session cookie on login and logout', async () => {
+    const user: UserResponse = {
+      id: 1,
+      email: 'alice@example.com',
+      userConfirm: false,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    const moduleRef = await Test.createTestingModule({
+      imports: [AuthenticationModule.forRoot({ globalGuard: false })],
+      controllers: [UsersController],
+      providers: [
+        {
+          provide: UsersService,
+          useValue: { register: vi.fn(), login: vi.fn().mockResolvedValue(user) },
+        },
+      ],
+    }).compile();
+    const app = moduleRef.createNestApplication();
+
+    try {
+      await app.init();
+
+      const loginResponse = await request(app.getHttpServer())
+        .post('/users/login')
+        .send({ email: user.email, password: 'password123' })
+        .expect(200);
+      const cookies = loginResponse.get('Set-Cookie') ?? [];
+
+      expect(cookies).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('__Host-sid='),
+          expect.stringContaining('HttpOnly'),
+          expect.stringContaining('Secure'),
+        ]),
+      );
+      expect(loginResponse.body).toMatchObject({
+        id: user.id,
+        email: user.email,
+        createdAt: user.createdAt.toISOString(),
+      });
+
+      const cookie = cookies.find((value) => value.startsWith('__Host-sid='));
+      if (!cookie) {
+        throw new Error('Login did not set a session cookie');
+      }
+      const [cookiePair] = cookie.split(';');
+      if (!cookiePair) {
+        throw new Error('Session cookie header was empty');
+      }
+      const logoutResponse = await request(app.getHttpServer())
+        .post('/users/logout')
+        .set('Cookie', cookiePair)
+        .expect(204);
+      const clearedCookies = logoutResponse.get('Set-Cookie') ?? [];
+
+      expect(clearedCookies).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('__Host-sid=;'),
+          expect.stringContaining('Max-Age=0'),
+        ]),
+      );
+    } finally {
+      await app.close();
+    }
   });
 });
 
