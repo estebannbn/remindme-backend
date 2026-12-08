@@ -1,8 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AuthenticationModule, SignInService } from '@nestjs/authentication';
+import {
+  AuthenticationContext,
+  AuthenticationModule,
+  SignInService,
+} from '@nestjs/authentication';
 import request from 'supertest';
 import { UsersController } from './users.controller.js';
 import { loginUserSchema, registerUserSchema } from './users.schemas.js';
+import { SessionAuth } from './session-auth.provider.js';
 import { UsersService, type UserResponse } from './users.service.js';
 
 describe('UsersController', () => {
@@ -15,15 +20,20 @@ describe('UsersController', () => {
     signIn: vi.fn(),
     signOut: vi.fn(),
   };
+  const mockAuthenticationContext = {
+    requireUser: vi.fn(),
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
+      imports: [AuthenticationModule.forRoot({ globalGuard: false })],
       controllers: [UsersController],
       providers: [
         { provide: UsersService, useValue: mockUsersService },
         { provide: SignInService, useValue: mockSignInService },
+        { provide: AuthenticationContext, useValue: mockAuthenticationContext },
       ],
     }).compile();
 
@@ -32,6 +42,19 @@ describe('UsersController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('returns the authenticated user', () => {
+    const user: UserResponse = {
+      id: 1,
+      email: 'alice@example.com',
+      userConfirm: false,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    mockAuthenticationContext.requireUser.mockReturnValue(user);
+
+    expect(controller.getMe()).toEqual(user);
+    expect(mockAuthenticationContext.requireUser).toHaveBeenCalledOnce();
   });
 
   it('registers a user via POST body', async () => {
@@ -95,8 +118,13 @@ describe('users login session cookie', () => {
       providers: [
         {
           provide: UsersService,
-          useValue: { register: vi.fn(), login: vi.fn().mockResolvedValue(user) },
+          useValue: {
+            register: vi.fn(),
+            login: vi.fn().mockResolvedValue(user),
+            findById: vi.fn().mockResolvedValue(user),
+          },
         },
+        SessionAuth,
       ],
     }).compile();
     const app = moduleRef.createNestApplication();
@@ -131,6 +159,16 @@ describe('users login session cookie', () => {
       if (!cookiePair) {
         throw new Error('Session cookie header was empty');
       }
+      await request(app.getHttpServer())
+        .get('/users/me')
+        .set('Cookie', cookiePair)
+        .expect(200)
+        .expect({
+          ...user,
+          createdAt: user.createdAt.toISOString(),
+        });
+      await request(app.getHttpServer()).get('/users/me').expect(401);
+
       const logoutResponse = await request(app.getHttpServer())
         .post('/users/logout')
         .set('Cookie', cookiePair)

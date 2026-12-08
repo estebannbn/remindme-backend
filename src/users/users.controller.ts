@@ -1,5 +1,11 @@
-import { SignInService } from '@nestjs/authentication';
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import {
+    AuthenticationContext,
+    AuthenticationGuard,
+    Authenticate,
+    SessionCookieProvider,
+    SignInService,
+} from '@nestjs/authentication';
+import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import {
     loginUserSchema,
     registerUserSchema,
@@ -13,7 +19,15 @@ export class UsersController {
     constructor(
         private readonly usersService: UsersService,
         private readonly signInService: SignInService,
+        private readonly authenticationContext: AuthenticationContext<UserResponse>,
     ) { }
+
+    @Get('me')
+    @UseGuards(AuthenticationGuard)
+    @Authenticate({ providers: [SessionCookieProvider] })
+    getMe(): UserResponse {
+        return this.authenticationContext.requireUser();
+    }
 
     @Post()
     register(@Body({ schema: registerUserSchema }) body: RegisterUserDto): Promise<UserResponse> {
