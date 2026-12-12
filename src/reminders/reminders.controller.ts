@@ -12,29 +12,43 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Query,
   Get,
   UseGuards,
 } from '@nestjs/common';
-import type { QuickReminderDto, StandardReminderDto } from './reminders.schemas.js';
+import type {
+  PageTitleQueryDto,
+  QuickReminderDto,
+  StandardReminderDto,
+} from './reminders.schemas.js';
 import {
+  pageTitleQuerySchema,
   quickReminderSchema,
   standardReminderSchema,
 } from './reminders.schemas.js';
 import {
   RemindersService,
+  type PageTitleResponse,
   type QuickReminderResponse,
   type StandardReminderResponse,
 } from './reminders.service.js';
 
 @Controller('reminders')
 export class RemindersController {
-  constructor(private readonly remindersService: RemindersService) {}
+  constructor(private readonly remindersService: RemindersService) { }
 
   @Get('quick')
   @UseGuards(AuthenticationGuard)
   @Authenticate({ providers: [SessionCookieProvider] })
   getRemindersByEmail(): Promise<QuickReminderResponse[]> {
     return this.remindersService.getRemindersByEmail();
+  }
+
+  @Get('page-title')
+  getPageTitle(
+    @Query({ schema: pageTitleQuerySchema }) query: PageTitleQueryDto,
+  ): Promise<PageTitleResponse> {
+    return this.remindersService.getPageTitle(query.url);
   }
 
   @Get(':collectionId')
@@ -52,10 +66,13 @@ export class RemindersController {
   }
 
   @Post(':collectionId')
+  @UseGuards(AuthenticationGuard)
+  @Authenticate({ providers: [SessionCookieProvider] })
   createStandardReminder(
+    @Param('collectionId', ParseIntPipe) collectionId: number,
     @Body({ schema: standardReminderSchema }) body: StandardReminderDto,
   ): Promise<StandardReminderResponse> {
-    return this.remindersService.createStandardReminder(body);
+    return this.remindersService.createStandardReminder(collectionId, body);
   }
 
   @Delete(':id')

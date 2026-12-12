@@ -7,7 +7,11 @@ import request from 'supertest';
 import { UsersService, type UserResponse } from '../users/users.service.js';
 import { SessionAuth } from '../users/session-auth.provider.js';
 import { RemindersController } from './reminders.controller.js';
-import { quickReminderSchema, standardReminderSchema } from './reminders.schemas.js';
+import {
+  pageTitleQuerySchema,
+  quickReminderSchema,
+  standardReminderSchema,
+} from './reminders.schemas.js';
 import {
   RemindersService,
   type QuickReminderResponse,
@@ -18,6 +22,7 @@ describe('RemindersController', () => {
   let controller: RemindersController;
   let moduleRef: TestingModule;
   const mockRemindersService = {
+    getPageTitle: vi.fn(),
     getRemindersByCollectionId: vi.fn(),
     getRemindersByEmail: vi.fn(),
     createQuickReminder: vi.fn(),
@@ -46,6 +51,19 @@ describe('RemindersController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('gets page title for a valid url query', async () => {
+    mockRemindersService.getPageTitle.mockResolvedValue({
+      title: 'Example Domain',
+    });
+
+    await expect(
+      controller.getPageTitle({ url: 'https://example.com' }),
+    ).resolves.toEqual({ title: 'Example Domain' });
+    expect(mockRemindersService.getPageTitle).toHaveBeenCalledWith(
+      'https://example.com',
+    );
   });
 
   it('gets reminders for a collection', async () => {
@@ -154,14 +172,13 @@ describe('RemindersController', () => {
       createdAt: new Date('2026-12-02T00:00:00.000Z'),
     };
     const body = {
-      collectionId: 5,
       title: 'Submit report',
       content: 'Send the weekly report',
     };
     mockRemindersService.createStandardReminder.mockResolvedValue(response);
 
-    await expect(controller.createStandardReminder(body)).resolves.toEqual(response);
-    expect(mockRemindersService.createStandardReminder).toHaveBeenCalledWith(body);
+    await expect(controller.createStandardReminder(5, body)).resolves.toEqual(response);
+    expect(mockRemindersService.createStandardReminder).toHaveBeenCalledWith(5, body);
   });
 
   it('deletes a reminder by id', async () => {
@@ -227,13 +244,77 @@ describe('RemindersController', () => {
       await app.close();
     }
   });
+
+  it('creates a standard reminder in the authenticated user’s collection from the route id', async () => {
+    const user: UserResponse = {
+      id: 1,
+      email: 'alice@example.com',
+      userConfirm: true,
+      createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    };
+    const response: StandardReminderResponse = {
+      id: 2,
+      title: 'Submit report',
+      content: 'Send the weekly report',
+      collectionId: 5,
+      createdAt: new Date('2026-12-02T00:00:00.000Z'),
+    };
+    const body = {
+      title: 'Submit report',
+      content: 'Send the weekly report',
+    };
+    mockUsersService.findById.mockResolvedValue(user);
+    mockRemindersService.createStandardReminder.mockResolvedValue(response);
+
+    const issuedSession = await moduleRef
+      .get(SessionService)
+      .create(String(user.id));
+    const [cookiePair] = issuedSession.cookie.split(';');
+    if (!cookiePair) {
+      throw new Error('Session cookie was empty');
+    }
+
+    const app = moduleRef.createNestApplication();
+    try {
+      await app.init();
+
+      await request(app.getHttpServer())
+        .post('/reminders/5')
+        .set('Cookie', cookiePair)
+        .send(body)
+        .expect(201)
+        .expect({
+          ...response,
+          createdAt: response.createdAt.toISOString(),
+        });
+      expect(mockRemindersService.createStandardReminder).toHaveBeenCalledWith(
+        5,
+        body,
+      );
+
+      await request(app.getHttpServer())
+        .post('/reminders/not-an-id')
+        .set('Cookie', cookiePair)
+        .send(body)
+        .expect(400);
+      expect(mockRemindersService.createStandardReminder).toHaveBeenCalledOnce();
+
+      await request(app.getHttpServer())
+        .post('/reminders/5')
+        .send(body)
+        .expect(401);
+      expect(mockRemindersService.createStandardReminder).toHaveBeenCalledOnce();
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 describe('quickReminderSchema', () => {
   const validReminder = {
     title: 'Call the dentist',
     content: 'Book an appointment',
-    scheduledAt: '2026-12-03T10:00:00.000Z',
+    scheduledAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     quickReminderEmail: ' Alice@Example.COM ',
   };
 
@@ -297,37 +378,54 @@ describe('quickReminderSchema', () => {
         scheduledAt: 'next Tuesday',
       }).success,
     ).toBe(false);
+    expect(
+      quickReminderSchema.safeParse({
+        ...validReminder,
+        scheduledAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+      }).success,
+    ).toBe(false);
   });
 });
 
 describe('standardReminderSchema', () => {
   const validReminder = {
-    collectionId: 5,
     title: 'Submit report',
     content: 'Send the weekly report',
   };
 
-  it('requires a positive collection id and non-empty reminder text', () => {
+  it('requires non-empty reminder text', () => {
     expect(
       standardReminderSchema.safeParse(validReminder).success,
     ).toBe(true);
 
     expect(
-      standardReminderSchema.safeParse({ ...validReminder, collectionId: 0 }).success,
-    ).toBe(false);
-
-    expect(
-      standardReminderSchema.safeParse({
-        title: validReminder.title,
-        content: validReminder.content,
-      }).success,
-    ).toBe(false);
-
-    expect(
       standardReminderSchema.safeParse({
         ...validReminder,
-        collectionId: null,
+        title: '  ',
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe('pageTitleQuerySchema', () => {
+  it('accepts http and https urls and trims whitespace', () => {
+    const result = pageTitleQuerySchema.safeParse({
+      url: '  https://example.com/article?id=1  ',
+    });
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.url).toBe('https://example.com/article?id=1');
+    }
+  });
+
+  it('rejects missing, invalid, or non-http urls', () => {
+    expect(pageTitleQuerySchema.safeParse({}).success).toBe(false);
+    expect(
+      pageTitleQuerySchema.safeParse({ url: 'not a url' }).success,
+    ).toBe(false);
+    expect(
+      pageTitleQuerySchema.safeParse({ url: 'ftp://example.com/file' }).success,
     ).toBe(false);
   });
 });

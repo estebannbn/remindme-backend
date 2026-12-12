@@ -1,18 +1,39 @@
+import { AuthenticationContext } from '@nestjs/authentication';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { UserResponse } from '../users/users.service.js';
 import { CollectionsService } from './collections.service.js';
 
 describe('CollectionsService', () => {
   let service: CollectionsService;
   const createMock = vi.fn();
-  const selectMock = vi.fn(() => ({ create: createMock }));
+  const listToArrayMock = vi.fn();
+  const listAllMock = vi.fn(() => ({ toArray: listToArrayMock }));
+  const listOrderByMock = vi.fn(() => ({ all: listAllMock }));
+  const findFirstMock = vi.fn();
+  const queryWhereMock = vi.fn(() => ({
+    orderBy: listOrderByMock,
+    first: findFirstMock,
+  }));
+  const selectMock = vi.fn(() => ({
+    create: createMock,
+    where: queryWhereMock,
+  }));
   const deleteCollectionMock = vi.fn();
   const deleteAllRemindersMock = vi.fn();
   const collectionWhereMock = vi.fn(() => ({ delete: deleteCollectionMock }));
   const reminderWhereMock = vi.fn(() => ({
     deleteAll: deleteAllRemindersMock,
   }));
+  const mockAuthenticationContext = {
+    requireUser: vi.fn((): UserResponse => ({
+      id: 1,
+      email: 'alice@example.com',
+      userConfirm: true,
+      createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    })),
+  };
   const transactionClient = {
     orm: {
       public: {
@@ -45,6 +66,10 @@ describe('CollectionsService', () => {
       providers: [
         CollectionsService,
         { provide: PrismaService, useValue: mockPrismaService },
+        {
+          provide: AuthenticationContext,
+          useValue: mockAuthenticationContext,
+        },
       ],
     }).compile();
 
@@ -68,7 +93,6 @@ describe('CollectionsService', () => {
         title: 'Work',
         description: 'Work reminders',
         scheduledAt: '2026-12-10T09:00:00.000Z',
-        userId: 1,
       }),
     ).resolves.toEqual(response);
 
@@ -87,6 +111,7 @@ describe('CollectionsService', () => {
       scheduledAt: new Date('2026-12-10T09:00:00.000Z'),
       userId: 1,
     });
+    expect(mockAuthenticationContext.requireUser).toHaveBeenCalledOnce();
   });
 
   it('uses an empty description when it is omitted', async () => {
@@ -95,7 +120,6 @@ describe('CollectionsService', () => {
     await service.create({
       title: 'Work',
       scheduledAt: '2026-12-10T09:00:00.000Z',
-      userId: 1,
     });
 
     expect(createMock).toHaveBeenCalledWith({
@@ -113,7 +137,6 @@ describe('CollectionsService', () => {
       service.create({
         title: 'Work',
         scheduledAt: '2026-12-10T09:00:00.000Z',
-        userId: 1,
       }),
     ).rejects.toThrow(ConflictException);
   });
@@ -126,7 +149,6 @@ describe('CollectionsService', () => {
       service.create({
         title: 'Work',
         scheduledAt: '2026-12-10T09:00:00.000Z',
-        userId: 1,
       }),
     ).rejects.toBe(error);
   });
@@ -150,6 +172,65 @@ describe('CollectionsService', () => {
 
     await expect(service.deleteCollection(404)).rejects.toThrow(
       'Collection with id 404 not found',
+    );
+  });
+
+  it('lists collections for the authenticated session user ordered by createdAt', async () => {
+    const response = [
+      {
+        id: 2,
+        title: 'Estudio',
+        description: '',
+        scheduledAt: new Date('2027-02-19T22:00:00.000Z'),
+        userId: 1,
+        createdAt: new Date('2026-12-05T00:00:00.000Z'),
+        updatedAt: new Date('2026-12-05T00:00:00.000Z'),
+      },
+    ];
+    listToArrayMock.mockResolvedValue(response);
+
+    await expect(service.findBySessionUser('newest')).resolves.toEqual(response);
+
+    expect(mockAuthenticationContext.requireUser).toHaveBeenCalledOnce();
+    expect(queryWhereMock).toHaveBeenCalledWith({ userId: 1 });
+    expect(listOrderByMock).toHaveBeenCalledOnce();
+
+    const descMock = vi.fn();
+    const ascMock = vi.fn();
+    const orderCallback = listOrderByMock.mock.calls[0]?.[0] as
+      | ((c: { createdAt: { desc: () => unknown; asc: () => unknown } }) => unknown)
+      | undefined;
+    orderCallback?.({ createdAt: { desc: descMock, asc: ascMock } });
+    expect(descMock).toHaveBeenCalledOnce();
+    expect(ascMock).not.toHaveBeenCalled();
+
+    listOrderByMock.mockClear();
+    await service.findBySessionUser('oldest');
+    const ascCallback = listOrderByMock.mock.calls[0]?.[0] as
+      | ((c: { createdAt: { desc: () => unknown; asc: () => unknown } }) => unknown)
+      | undefined;
+    ascCallback?.({ createdAt: { desc: descMock, asc: ascMock } });
+    expect(ascMock).toHaveBeenCalledOnce();
+  });
+
+  it('finds a single collection owned by the authenticated session user', async () => {
+    const response = {
+      id: 3,
+      title: 'Futbol',
+      description: 'Partidos',
+      scheduledAt: new Date('2027-11-02T21:45:00.000Z'),
+      userId: 1,
+      createdAt: new Date('2026-12-05T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-05T00:00:00.000Z'),
+    };
+    findFirstMock.mockResolvedValue(response);
+
+    await expect(service.findOneBySessionUser(3)).resolves.toEqual(response);
+    expect(queryWhereMock).toHaveBeenCalledWith({ id: 3, userId: 1 });
+
+    findFirstMock.mockResolvedValue(null);
+    await expect(service.findOneBySessionUser(99)).rejects.toBeInstanceOf(
+      NotFoundException,
     );
   });
 });

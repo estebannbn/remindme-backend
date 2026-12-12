@@ -1,6 +1,6 @@
 import { AuthenticationContext } from '@nestjs/authentication';
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { UserResponse } from '../users/users.service.js';
 import { RemindersService } from './reminders.service.js';
@@ -10,7 +10,8 @@ describe('RemindersService', () => {
   const mockCreate = vi.fn();
   const mockQueryToArray = vi.fn();
   const mockQueryAll = vi.fn(() => ({ toArray: mockQueryToArray }));
-  const mockQueryWhere = vi.fn(() => ({ all: mockQueryAll }));
+  const mockQueryFirst = vi.fn();
+  const mockQueryWhere = vi.fn(() => ({ all: mockQueryAll, first: mockQueryFirst }));
   const mockAuthenticationContext = {
     requireUser: vi.fn((): UserResponse => ({
       id: 1,
@@ -32,12 +33,16 @@ describe('RemindersService', () => {
           select: mockSelect,
           where: mockWhere,
         },
+        Collection: {
+          select: mockSelect,
+        },
       },
     },
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockQueryFirst.mockResolvedValue({ id: 5 });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -51,6 +56,10 @@ describe('RemindersService', () => {
     }).compile();
 
     service = module.get<RemindersService>(RemindersService);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('should be defined', () => {
@@ -167,8 +176,7 @@ describe('RemindersService', () => {
     mockCreate.mockResolvedValue(response);
 
     await expect(
-      service.createStandardReminder({
-        collectionId: 5,
+      service.createStandardReminder(5, {
         title: 'Submit report',
         content: 'Send the weekly report',
       }),
@@ -186,6 +194,20 @@ describe('RemindersService', () => {
       content: 'Send the weekly report',
       collectionId: 5,
     });
+    expect(mockQueryWhere).toHaveBeenCalledWith({ id: 5, userId: 1 });
+  });
+
+  it('does not create a standard reminder in another user’s collection', async () => {
+    mockQueryFirst.mockResolvedValue(null);
+
+    await expect(
+      service.createStandardReminder(5, {
+        title: 'Submit report',
+        content: 'Send the weekly report',
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it('deletes a reminder by id', async () => {
@@ -203,5 +225,47 @@ describe('RemindersService', () => {
     await expect(service.deleteReminder(404)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('rejects localhost and private IP urls when fetching page title', async () => {
+    await expect(
+      service.getPageTitle('http://localhost:3000/test'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.getPageTitle('http://127.0.0.1/test'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.getPageTitle('http://192.168.1.1/test'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('extracts and decodes the HTML title from a public url', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        '<!doctype html><html><head><title>  Docs &amp; Guides &#39;26  </title></head></html>',
+        {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        },
+      ),
+    );
+
+    await expect(
+      service.getPageTitle('https://93.184.216.34/docs'),
+    ).resolves.toEqual({ title: "Docs & Guides '26" });
+    expect(fetchSpy).toHaveBeenCalledOnce();
+  });
+
+  it('returns null title when the response is not html', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('{"ok":true}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+
+    await expect(
+      service.getPageTitle('https://93.184.216.34/data.json'),
+    ).resolves.toEqual({ title: null });
   });
 });
