@@ -15,3 +15,9 @@ export const loginUserSchema = z.object({
 });
 
 export type LoginUserDto = z.infer<typeof loginUserSchema>;
+
+export const confirmUserSchema = z.object({
+  token: z.string().trim().min(1),
+});
+
+export type ConfirmUserDto = z.infer<typeof confirmUserSchema>;

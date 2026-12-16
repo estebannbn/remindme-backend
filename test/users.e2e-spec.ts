@@ -5,6 +5,19 @@ import request from 'supertest';
 import { type App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  createUserConfirmationToken,
+  sendUserConfirmationEmail,
+} from '../src/utils/mailServices.js';
+
+vi.mock('../src/utils/mailServices.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../src/utils/mailServices.js')>();
+  return {
+    ...actual,
+    sendUserConfirmationEmail: vi.fn(),
+  };
+});
 
 describe('Users (e2e)', () => {
   let app: INestApplication<App>;
@@ -12,6 +25,7 @@ describe('Users (e2e)', () => {
   const createMock = vi.fn();
   const firstMock = vi.fn();
   const updateMock = vi.fn();
+  const deleteMock = vi.fn();
 
   const mockPrismaService = {
     orm: {
@@ -21,7 +35,7 @@ describe('Users (e2e)', () => {
             create: createMock,
             where: () => ({ first: firstMock }),
           }),
-          where: () => ({ update: updateMock }),
+          where: () => ({ update: updateMock, delete: deleteMock }),
         },
       },
     },
@@ -29,6 +43,8 @@ describe('Users (e2e)', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.stubEnv('USER_CONFIRM_SECRET', 'test-e2e-confirmation-secret');
+    vi.mocked(sendUserConfirmationEmail).mockResolvedValue({ id: 'email-1' });
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -44,10 +60,11 @@ describe('Users (e2e)', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await app.close();
   });
 
-  it('POST /users registers a user and returns 201 without password', async () => {
+  it('POST /users registers a user, sends confirmation email, and returns 201 without password', async () => {
     createMock.mockResolvedValue({
       id: 1,
       email: 'alice@example.com',
@@ -67,6 +84,37 @@ describe('Users (e2e)', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
     });
     expect(res.body).not.toHaveProperty('password');
+    expect(sendUserConfirmationEmail).toHaveBeenCalledWith({
+      to: 'alice@example.com',
+      userId: 1,
+    });
+  });
+
+  it('GET /users/confirm confirms the user and sets userConfirm to true', async () => {
+    firstMock.mockResolvedValue({
+      id: 1,
+      email: 'alice@example.com',
+      userConfirm: false,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    updateMock.mockResolvedValue({ id: 1 });
+
+    const token = createUserConfirmationToken({
+      userId: 1,
+      email: 'alice@example.com',
+    });
+
+    const res = await request(app.getHttpServer())
+      .get(`/users/confirm?token=${encodeURIComponent(token)}`)
+      .expect(200);
+
+    expect(res.body).toEqual({
+      id: 1,
+      email: 'alice@example.com',
+      userConfirm: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(updateMock).toHaveBeenCalledWith({ userConfirm: true });
   });
 
   it('POST /users returns 400 on invalid email or short password', async () => {
@@ -87,13 +135,29 @@ describe('Users (e2e)', () => {
       .expect(409);
   });
 
-  it('POST /users/login returns 200 without password when credentials match', async () => {
+  it('POST /users/login returns 403 when userConfirm is false', async () => {
     const hashed = await passwordHasher.hash('password123');
     firstMock.mockResolvedValue({
       id: 1,
       email: 'alice@example.com',
       password: hashed,
       userConfirm: false,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+
+    await request(app.getHttpServer())
+      .post('/users/login')
+      .send({ email: 'alice@example.com', password: 'password123' })
+      .expect(403);
+  });
+
+  it('POST /users/login returns 200 without password when confirmed credentials match', async () => {
+    const hashed = await passwordHasher.hash('password123');
+    firstMock.mockResolvedValue({
+      id: 1,
+      email: 'alice@example.com',
+      password: hashed,
+      userConfirm: true,
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
     });
 
@@ -105,7 +169,7 @@ describe('Users (e2e)', () => {
     expect(res.body).toEqual({
       id: 1,
       email: 'alice@example.com',
-      userConfirm: false,
+      userConfirm: true,
       createdAt: '2026-01-01T00:00:00.000Z',
     });
     expect(res.body).not.toHaveProperty('password');
@@ -117,7 +181,7 @@ describe('Users (e2e)', () => {
       id: 1,
       email: 'alice@example.com',
       password: hashed,
-      userConfirm: false,
+      userConfirm: true,
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
     });
 

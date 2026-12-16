@@ -6,7 +6,11 @@ import {
 } from '@nestjs/authentication';
 import request from 'supertest';
 import { UsersController } from './users.controller.js';
-import { loginUserSchema, registerUserSchema } from './users.schemas.js';
+import {
+  confirmUserSchema,
+  loginUserSchema,
+  registerUserSchema,
+} from './users.schemas.js';
 import { SessionAuth } from './session-auth.provider.js';
 import { UsersService, type UserResponse } from './users.service.js';
 
@@ -14,6 +18,7 @@ describe('UsersController', () => {
   let controller: UsersController;
   const mockUsersService = {
     register: vi.fn(),
+    confirmRegistration: vi.fn(),
     login: vi.fn(),
   };
   const mockSignInService = {
@@ -101,6 +106,41 @@ describe('UsersController', () => {
 
     await expect(controller.logout()).resolves.toBeUndefined();
     expect(mockSignInService.signOut).toHaveBeenCalledOnce();
+  });
+
+  it('confirms registration and returns JSON or HTML based on Accept header', async () => {
+    const confirmedUser: UserResponse = {
+      id: 1,
+      email: 'alice@example.com',
+      userConfirm: true,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    mockUsersService.confirmRegistration.mockResolvedValue(confirmedUser);
+
+    const jsonMock = vi.fn();
+    const sendMock = vi.fn();
+    const typeMock = vi.fn(() => ({ send: sendMock }));
+    const statusMock = vi.fn(() => ({ json: jsonMock, type: typeMock }));
+    const res = { status: statusMock } as never;
+
+    await controller.confirmRegistration(
+      { token: 'valid-token' },
+      'application/json',
+      res,
+    );
+    expect(mockUsersService.confirmRegistration).toHaveBeenCalledWith('valid-token');
+    expect(statusMock).toHaveBeenCalledWith(200);
+    expect(jsonMock).toHaveBeenCalledWith(confirmedUser);
+
+    await controller.confirmRegistration(
+      { token: 'valid-token' },
+      'text/html,application/xhtml+xml',
+      res,
+    );
+    expect(typeMock).toHaveBeenCalledWith('html');
+    expect(sendMock).toHaveBeenCalledWith(
+      expect.stringContaining('Cuenta confirmada'),
+    );
   });
 });
 
@@ -216,5 +256,13 @@ describe('users schemas', () => {
     expect(
       loginUserSchema.safeParse({ email: 'alice@example.com', password: '' }).success,
     ).toBe(false);
+  });
+
+  it('confirmUserSchema requires a non-empty token', () => {
+    expect(confirmUserSchema.safeParse({ token: '  abc.def  ' }).success).toBe(
+      true,
+    );
+    expect(confirmUserSchema.safeParse({ token: '   ' }).success).toBe(false);
+    expect(confirmUserSchema.safeParse({}).success).toBe(false);
   });
 });
