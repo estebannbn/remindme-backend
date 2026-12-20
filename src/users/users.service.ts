@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { isPostgresUniqueViolation } from '../prisma/is-postgres-unique-violation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TurnstileService } from '../turnstile/turnstile.service.js';
 import {
   InvalidConfirmationTokenError,
   sendUserConfirmationEmail,
@@ -28,9 +29,15 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwordHasher: PasswordHasher,
+    private readonly turnstileService: TurnstileService,
   ) {}
 
-  async register(dto: RegisterUserDto): Promise<UserResponse> {
+  async register(dto: RegisterUserDto, remoteIp?: string): Promise<UserResponse> {
+    await this.turnstileService.verifyToken(dto.turnstileToken, {
+      remoteIp,
+      expectedAction: 'register',
+    });
+
     const passwordHash = await this.passwordHasher.hash(dto.password);
 
     let createdUser: UserResponse;

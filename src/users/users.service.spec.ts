@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TurnstileService } from '../turnstile/turnstile.service.js';
 import {
   createUserConfirmationToken,
   sendUserConfirmationEmail,
@@ -50,11 +51,15 @@ describe('UsersService', () => {
       },
     },
   };
+  const mockTurnstileService = {
+    verifyToken: vi.fn(),
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
     vi.stubEnv('USER_CONFIRM_SECRET', 'test-confirmation-secret');
     vi.mocked(sendUserConfirmationEmail).mockResolvedValue({ id: 'email-1' });
+    mockTurnstileService.verifyToken.mockResolvedValue(undefined);
     passwordHasher = new PasswordHasher({ logN: 10 });
 
     const module: TestingModule = await Test.createTestingModule({
@@ -62,6 +67,7 @@ describe('UsersService', () => {
         UsersService,
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: PasswordHasher, useValue: passwordHasher },
+        { provide: TurnstileService, useValue: mockTurnstileService },
       ],
     }).compile();
 
@@ -72,7 +78,7 @@ describe('UsersService', () => {
     vi.unstubAllEnvs();
   });
 
-  it('hashes the password, creates a user, and sends confirmation email', async () => {
+  it('verifies turnstile, hashes the password, creates a user, and sends confirmation email', async () => {
     const createdUser: UserResponse = {
       id: 1,
       email: 'alice@example.com',
@@ -81,12 +87,20 @@ describe('UsersService', () => {
     };
     createMock.mockResolvedValue(createdUser);
 
-    const result = await service.register({
-      email: 'alice@example.com',
-      password: 'password123',
-    });
+    const result = await service.register(
+      {
+        email: 'alice@example.com',
+        password: 'password123',
+        turnstileToken: 'cf-token-123',
+      },
+      '203.0.113.5',
+    );
 
     expect(result).toEqual(createdUser);
+    expect(mockTurnstileService.verifyToken).toHaveBeenCalledWith(
+      'cf-token-123',
+      { remoteIp: '203.0.113.5', expectedAction: 'register' },
+    );
     expect(selectMock).toHaveBeenCalledWith(
       'id',
       'email',
@@ -107,6 +121,23 @@ describe('UsersService', () => {
     });
   });
 
+  it('aborts registration before creating user when turnstile verification fails', async () => {
+    mockTurnstileService.verifyToken.mockRejectedValue(
+      new BadRequestException('Turnstile verification failed'),
+    );
+
+    await expect(
+      service.register({
+        email: 'alice@example.com',
+        password: 'password123',
+        turnstileToken: 'bad-token',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(createMock).not.toHaveBeenCalled();
+    expect(sendUserConfirmationEmail).not.toHaveBeenCalled();
+  });
+
   it('deletes the created user if sending confirmation email fails', async () => {
     const createdUser: UserResponse = {
       id: 9,
@@ -124,6 +155,7 @@ describe('UsersService', () => {
       service.register({
         email: 'alice@example.com',
         password: 'password123',
+        turnstileToken: 'cf-token-123',
       }),
     ).rejects.toThrow('Email delivery failed');
 
@@ -138,6 +170,7 @@ describe('UsersService', () => {
       service.register({
         email: 'alice@example.com',
         password: 'password123',
+        turnstileToken: 'cf-token-123',
       }),
     ).rejects.toThrow(ConflictException);
     expect(sendUserConfirmationEmail).not.toHaveBeenCalled();

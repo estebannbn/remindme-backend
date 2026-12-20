@@ -5,6 +5,7 @@ import request from 'supertest';
 import { type App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { TurnstileService } from '../src/turnstile/turnstile.service.js';
 import {
   createUserConfirmationToken,
   sendUserConfirmationEmail,
@@ -41,10 +42,15 @@ describe('Users (e2e)', () => {
     },
   };
 
+  const mockTurnstileService = {
+    verifyToken: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     vi.stubEnv('USER_CONFIRM_SECRET', 'test-e2e-confirmation-secret');
     vi.mocked(sendUserConfirmationEmail).mockResolvedValue({ id: 'email-1' });
+    mockTurnstileService.verifyToken.mockResolvedValue(undefined);
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -53,6 +59,8 @@ describe('Users (e2e)', () => {
       .useValue(mockPrismaService)
       .overrideProvider(PasswordHasher)
       .useValue(passwordHasher)
+      .overrideProvider(TurnstileService)
+      .useValue(mockTurnstileService)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -74,7 +82,11 @@ describe('Users (e2e)', () => {
 
     const res = await request(app.getHttpServer())
       .post('/users')
-      .send({ email: '  Alice@Example.com  ', password: 'password123' })
+      .send({
+        email: '  Alice@Example.com  ',
+        password: 'password123',
+        turnstileToken: 'cf-e2e-token',
+      })
       .expect(201);
 
     expect(res.body).toEqual({
@@ -84,6 +96,10 @@ describe('Users (e2e)', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
     });
     expect(res.body).not.toHaveProperty('password');
+    expect(mockTurnstileService.verifyToken).toHaveBeenCalledWith(
+      'cf-e2e-token',
+      expect.objectContaining({ expectedAction: 'register' }),
+    );
     expect(sendUserConfirmationEmail).toHaveBeenCalledWith({
       to: 'alice@example.com',
       userId: 1,
@@ -117,10 +133,15 @@ describe('Users (e2e)', () => {
     expect(updateMock).toHaveBeenCalledWith({ userConfirm: true });
   });
 
-  it('POST /users returns 400 on invalid email or short password', async () => {
+  it('POST /users returns 400 on invalid email, short password, or missing turnstileToken', async () => {
     await request(app.getHttpServer())
       .post('/users')
-      .send({ email: 'bad-email', password: '123' })
+      .send({ email: 'bad-email', password: '123', turnstileToken: 'cf-token' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/users')
+      .send({ email: 'alice@example.com', password: 'password123' })
       .expect(400);
 
     expect(createMock).not.toHaveBeenCalled();
@@ -131,7 +152,11 @@ describe('Users (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/users')
-      .send({ email: 'alice@example.com', password: 'password123' })
+      .send({
+        email: 'alice@example.com',
+        password: 'password123',
+        turnstileToken: 'cf-e2e-token',
+      })
       .expect(409);
   });
 

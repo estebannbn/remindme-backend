@@ -12,6 +12,7 @@ import {
   Headers,
   HttpCode,
   HttpException,
+  Ip,
   Post,
   Query,
   Res,
@@ -126,8 +127,9 @@ export class UsersController {
   @Post()
   register(
     @Body({ schema: registerUserSchema }) body: RegisterUserDto,
+    @Ip() ip?: string,
   ): Promise<UserResponse> {
-    return this.usersService.register(body);
+    return this.usersService.register(body, ip);
   }
 
   @Post('login')

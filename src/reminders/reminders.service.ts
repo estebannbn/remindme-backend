@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TurnstileService } from '../turnstile/turnstile.service.js';
 import type { UserResponse } from '../users/users.service.js';
 import type { QuickReminderDto, StandardReminderDto } from './reminders.schemas.js';
 
@@ -125,6 +126,7 @@ export class RemindersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly authenticationContext: AuthenticationContext<UserResponse>,
+    private readonly turnstileService: TurnstileService,
   ) {}
 
   async getPageTitle(rawUrl: string): Promise<PageTitleResponse> {
@@ -285,7 +287,23 @@ export class RemindersService {
       .toArray();
   }
 
-  createQuickReminder(dto: QuickReminderDto): Promise<QuickReminderResponse> {
+  async createQuickReminder(
+    dto: QuickReminderDto,
+    remoteIp?: string,
+  ): Promise<QuickReminderResponse> {
+    const sessionUser = this.authenticationContext.user;
+    if (!sessionUser) {
+      if (!dto.turnstileToken) {
+        throw this.turnstileService.createVerificationFailedException(
+          'Turnstile verification token is required',
+        );
+      }
+      await this.turnstileService.verifyToken(dto.turnstileToken, {
+        remoteIp,
+        expectedAction: 'quick_reminder',
+      });
+    }
+
     return this.prisma.orm.public.Reminder
       .select(
         'id',
@@ -300,7 +318,7 @@ export class RemindersService {
         title: dto.title,
         content: dto.content,
         scheduledAt: new Date(dto.scheduledAt),
-        quickReminderEmail: dto.quickReminderEmail,
+        quickReminderEmail: sessionUser ? sessionUser.email : dto.quickReminderEmail,
       });
   }
 

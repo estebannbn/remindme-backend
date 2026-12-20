@@ -159,8 +159,13 @@ describe('RemindersController', () => {
     };
     mockRemindersService.createQuickReminder.mockResolvedValue(response);
 
-    await expect(controller.createQuickReminder(body)).resolves.toEqual(response);
-    expect(mockRemindersService.createQuickReminder).toHaveBeenCalledWith(body);
+    await expect(
+      controller.createQuickReminder(body, '203.0.113.5'),
+    ).resolves.toEqual(response);
+    expect(mockRemindersService.createQuickReminder).toHaveBeenCalledWith(
+      body,
+      '203.0.113.5',
+    );
   });
 
   it('creates a standard reminder with the request body', async () => {

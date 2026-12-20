@@ -7,7 +7,8 @@ export const quickReminderSchema = z.object({
   scheduledAt: z.iso
     .datetime({ offset: true })
     .refine(isNotPastMinute, { message: 'scheduledAt cannot be in the past' }),
-  quickReminderEmail: z.string().trim().toLowerCase().pipe(z.email())
+  quickReminderEmail: z.string().trim().toLowerCase().pipe(z.email()),
+  turnstileToken: z.string().trim().min(1).optional(),
 });
 
 export const standardReminderSchema = z.object({

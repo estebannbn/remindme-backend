@@ -5,6 +5,7 @@ export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 export const registerUserSchema = z.object({
   email: emailSchema,
   password: z.string().min(8).max(4096),
+  turnstileToken: z.string().trim().min(1),
 });
 
 export type RegisterUserDto = z.infer<typeof registerUserSchema>;

@@ -2,6 +2,10 @@ import { AuthenticationContext } from '@nestjs/authentication';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  TURNSTILE_VERIFICATION_FAILED_CODE,
+  TurnstileService,
+} from '../turnstile/turnstile.service.js';
 import type { UserResponse } from '../users/users.service.js';
 import { RemindersService } from './reminders.service.js';
 
@@ -12,13 +16,29 @@ describe('RemindersService', () => {
   const mockQueryAll = vi.fn(() => ({ toArray: mockQueryToArray }));
   const mockQueryFirst = vi.fn();
   const mockQueryWhere = vi.fn(() => ({ all: mockQueryAll, first: mockQueryFirst }));
-  const mockAuthenticationContext = {
-    requireUser: vi.fn((): UserResponse => ({
-      id: 1,
-      email: 'alice@example.com',
-      userConfirm: true,
-      createdAt: new Date('2026-12-01T00:00:00.000Z'),
-    })),
+  const authenticatedUser: UserResponse = {
+    id: 1,
+    email: 'alice@example.com',
+    userConfirm: true,
+    createdAt: new Date('2026-12-01T00:00:00.000Z'),
+  };
+  const mockAuthenticationContext: {
+    user: UserResponse | null;
+    requireUser: ReturnType<typeof vi.fn>;
+  } = {
+    user: authenticatedUser,
+    requireUser: vi.fn((): UserResponse => authenticatedUser),
+  };
+  const mockTurnstileService = {
+    verifyToken: vi.fn(),
+    createVerificationFailedException: vi.fn(
+      (message = 'Turnstile verification failed') =>
+        new BadRequestException({
+          statusCode: 400,
+          code: TURNSTILE_VERIFICATION_FAILED_CODE,
+          message,
+        }),
+    ),
   };
   const mockSelect = vi.fn(() => ({
     create: mockCreate,
@@ -42,6 +62,8 @@ describe('RemindersService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockAuthenticationContext.user = authenticatedUser;
+    mockTurnstileService.verifyToken.mockResolvedValue(undefined);
     mockQueryFirst.mockResolvedValue({ id: 5 });
 
     const module: TestingModule = await Test.createTestingModule({
@@ -51,6 +73,10 @@ describe('RemindersService', () => {
         {
           provide: AuthenticationContext,
           useValue: mockAuthenticationContext,
+        },
+        {
+          provide: TurnstileService,
+          useValue: mockTurnstileService,
         },
       ],
     }).compile();
@@ -127,7 +153,7 @@ describe('RemindersService', () => {
     expect(mockQueryToArray).toHaveBeenCalledOnce();
   });
 
-  it('persists quick reminder fields and converts scheduledAt to a Date', async () => {
+  it('persists quick reminder without turnstile when a session user is authenticated', async () => {
     const response = {
       id: 1,
       title: 'Call the dentist',
@@ -148,6 +174,7 @@ describe('RemindersService', () => {
       }),
     ).resolves.toEqual(response);
 
+    expect(mockTurnstileService.verifyToken).not.toHaveBeenCalled();
     expect(mockSelect).toHaveBeenCalledWith(
       'id',
       'title',
@@ -162,6 +189,54 @@ describe('RemindersService', () => {
       content: 'Book an appointment',
       scheduledAt: new Date('2026-12-03T10:00:00.000Z'),
       quickReminderEmail: 'alice@example.com',
+    });
+  });
+
+  it('requires and verifies turnstile token when creating a quick reminder anonymously', async () => {
+    mockAuthenticationContext.user = null;
+    const response = {
+      id: 4,
+      title: 'Anonymous reminder',
+      content: 'https://example.com',
+      scheduledAt: new Date('2026-12-03T10:00:00.000Z'),
+      quickReminderEmail: 'guest@example.com',
+      quickReminderConfirm: false,
+      createdAt: new Date('2026-12-02T00:00:00.000Z'),
+    };
+    mockCreate.mockResolvedValue(response);
+
+    await expect(
+      service.createQuickReminder({
+        title: 'Anonymous reminder',
+        content: 'https://example.com',
+        scheduledAt: '2026-12-03T10:00:00.000Z',
+        quickReminderEmail: 'guest@example.com',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(mockCreate).not.toHaveBeenCalled();
+
+    await expect(
+      service.createQuickReminder(
+        {
+          title: 'Anonymous reminder',
+          content: 'https://example.com',
+          scheduledAt: '2026-12-03T10:00:00.000Z',
+          quickReminderEmail: 'guest@example.com',
+          turnstileToken: 'cf-anon-token',
+        },
+        '203.0.113.11',
+      ),
+    ).resolves.toEqual(response);
+
+    expect(mockTurnstileService.verifyToken).toHaveBeenCalledWith(
+      'cf-anon-token',
+      { remoteIp: '203.0.113.11', expectedAction: 'quick_reminder' },
+    );
+    expect(mockCreate).toHaveBeenCalledWith({
+      title: 'Anonymous reminder',
+      content: 'https://example.com',
+      scheduledAt: new Date('2026-12-03T10:00:00.000Z'),
+      quickReminderEmail: 'guest@example.com',
     });
   });
 

@@ -9,6 +9,7 @@ import {
   Delete,
   HttpCode,
   HttpStatus,
+  Ip,
   Param,
   ParseIntPipe,
   Post,
@@ -59,10 +60,13 @@ export class RemindersController {
   }
 
   @Post()
+  @UseGuards(AuthenticationGuard)
+  @Authenticate({ providers: [SessionCookieProvider], optional: true })
   createQuickReminder(
     @Body({ schema: quickReminderSchema }) body: QuickReminderDto,
+    @Ip() ip?: string,
   ): Promise<QuickReminderResponse> {
-    return this.remindersService.createQuickReminder(body);
+    return this.remindersService.createQuickReminder(body, ip);
   }
 
   @Post(':collectionId')

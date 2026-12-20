@@ -72,12 +72,23 @@ describe('UsersController', () => {
     mockUsersService.register.mockResolvedValue(createdUser);
 
     await expect(
-      controller.register({ email: 'alice@example.com', password: 'password123' }),
+      controller.register(
+        {
+          email: 'alice@example.com',
+          password: 'password123',
+          turnstileToken: 'cf-token',
+        },
+        '203.0.113.9',
+      ),
     ).resolves.toEqual(createdUser);
-    expect(mockUsersService.register).toHaveBeenCalledWith({
-      email: 'alice@example.com',
-      password: 'password123',
-    });
+    expect(mockUsersService.register).toHaveBeenCalledWith(
+      {
+        email: 'alice@example.com',
+        password: 'password123',
+        turnstileToken: 'cf-token',
+      },
+      '203.0.113.9',
+    );
   });
 
   it('signs in a user via POST body', async () => {
@@ -228,16 +239,24 @@ describe('users login session cookie', () => {
 });
 
 describe('users schemas', () => {
-  it('registerUserSchema normalizes email and accepts valid credentials', () => {
+  it('registerUserSchema normalizes email and accepts valid credentials with turnstileToken', () => {
     const result = registerUserSchema.safeParse({
       email: '  Alice@Example.COM  ',
       password: 'password123',
+      turnstileToken: 'cf-token',
     });
 
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.email).toBe('alice@example.com');
     }
+
+    expect(
+      registerUserSchema.safeParse({
+        email: 'alice@example.com',
+        password: 'password123',
+      }).success,
+    ).toBe(false);
   });
 
   it('registerUserSchema rejects invalid email and short password', () => {
