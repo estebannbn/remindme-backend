@@ -23,6 +23,13 @@
         "models": {
           "Collection": {
             "fields": {
+              "checked": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -117,6 +124,9 @@
             },
             "storage": {
               "fields": {
+                "checked": {
+                  "column": "checked"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -145,6 +155,13 @@
           },
           "Reminder": {
             "fields": {
+              "checked": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "collectionId": {
                 "nullable": true,
                 "type": {
@@ -228,6 +245,9 @@
             },
             "storage": {
               "fields": {
+                "checked": {
+                  "column": "checked"
+                },
                 "collectionId": {
                   "column": "collectionId"
                 },
@@ -348,6 +368,15 @@
           "table": {
             "Collection": {
               "columns": {
+                "checked": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -452,6 +481,15 @@
             },
             "Reminder": {
               "columns": {
+                "checked": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "collectionId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -613,7 +651,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "87decff932ed9ba7d3c14a0796e03a9cb8c2247cdcae70df4642df045f9b1050"
+    "storageHash": "d793a68dc3f8de4eec36385c34915f370d3705879fb0e2865170b7a69c249819"
   },
   "execution": {
     "executionHash": "5bd05a5b63c8bdd7035354379451a41a47ec27150a2e59dd19dd8369d8bfc164",

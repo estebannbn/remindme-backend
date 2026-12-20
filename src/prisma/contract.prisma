@@ -18,6 +18,7 @@ model Reminder {
   quickReminderEmail   String?
   quickReminderConfirm Boolean     @default(false)
   createdAt            DateTime    @default(now()) @onCreate(now())
+  checked Boolean            @default(false)
 }
 
 model Collection {
@@ -30,6 +31,7 @@ model Collection {
   user        User       @relation(fields: [userId], references: [id])
   createdAt   DateTime   @default(now()) @onCreate(now())
   updatedAt   DateTime   @default(now()) @onCreate(now()) @onUpdate(now())
+  checked     Boolean    @default(false)
 
   @@unique([userId, title])
 }

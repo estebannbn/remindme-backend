@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'87decff932ed9ba7d3c14a0796e03a9cb8c2247cdcae70df4642df045f9b1050'>;
+  StorageHashBase<'d793a68dc3f8de4eec36385c34915f370d3705879fb0e2865170b7a69c249819'>;
 export type ExecutionHash =
   ExecutionHashBase<'5bd05a5b63c8bdd7035354379451a41a47ec27150a2e59dd19dd8369d8bfc164'>;
 export type ProfileHash =
@@ -305,6 +305,7 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type public_Collection = {
+    checked: FieldOutputTypes['public']['Collection']['checked'];
     createdAt: FieldOutputTypes['public']['Collection']['createdAt'];
     description: FieldOutputTypes['public']['Collection']['description'];
     id: FieldOutputTypes['public']['Collection']['id'];
@@ -317,6 +318,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'reminders' | 'user';
   };
   export type public_Reminder = {
+    checked: FieldOutputTypes['public']['Reminder']['checked'];
     collectionId: FieldOutputTypes['public']['Reminder']['collectionId'];
     content: FieldOutputTypes['public']['Reminder']['content'];
     createdAt: FieldOutputTypes['public']['Reminder']['createdAt'];
@@ -367,6 +369,16 @@ type ContractBase = Omit<
           readonly table: {
             readonly Collection: {
               columns: {
+                readonly checked: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -446,6 +458,16 @@ type ContractBase = Omit<
             };
             readonly Reminder: {
               columns: {
+                readonly checked: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
                 readonly collectionId: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -603,6 +625,10 @@ type ContractBase = Omit<
         readonly models: {
           readonly Collection: {
             readonly fields: {
+              readonly checked: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -670,6 +696,7 @@ type ContractBase = Omit<
               readonly table: 'Collection';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly checked: { readonly column: 'checked' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly description: { readonly column: 'description' };
                 readonly id: { readonly column: 'id' };
@@ -682,6 +709,10 @@ type ContractBase = Omit<
           };
           readonly Reminder: {
             readonly fields: {
+              readonly checked: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly collectionId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -741,6 +772,7 @@ type ContractBase = Omit<
               readonly table: 'Reminder';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly checked: { readonly column: 'checked' };
                 readonly collectionId: { readonly column: 'collectionId' };
                 readonly content: { readonly column: 'content' };
                 readonly createdAt: { readonly column: 'createdAt' };
