@@ -27,6 +27,15 @@ describe('Users (e2e)', () => {
   const firstMock = vi.fn();
   const updateMock = vi.fn();
   const deleteMock = vi.fn();
+  const sessionCreateMock = vi.fn();
+  const sessionDeleteAllMock = vi.fn();
+  const sessionWhereMock = vi.fn(() => ({
+    deleteAll: sessionDeleteAllMock,
+    where: vi.fn(() => ({ updateAll: vi.fn() })),
+    delete: vi.fn().mockResolvedValue(null),
+    first: vi.fn().mockResolvedValue(null),
+    all: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([]) })),
+  }));
 
   const mockPrismaService = {
     orm: {
@@ -37,6 +46,11 @@ describe('Users (e2e)', () => {
             where: () => ({ first: firstMock }),
           }),
           where: () => ({ update: updateMock, delete: deleteMock }),
+        },
+        Session: {
+          select: () => ({ where: sessionWhereMock }),
+          where: sessionWhereMock,
+          create: sessionCreateMock,
         },
       },
     },
