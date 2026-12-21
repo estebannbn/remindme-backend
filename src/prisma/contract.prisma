@@ -35,3 +35,16 @@ model Collection {
 
   @@unique([userId, title])
 }
+
+model Session {
+  id           String   @id
+  userId       String
+  createdAt    DateTime
+  expiresAt    DateTime
+  lastActiveAt DateTime
+  mfa          String?
+  metadata     Json?
+
+  @@index([userId])
+  @@index([expiresAt])
+}

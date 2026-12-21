@@ -5,6 +5,7 @@ import { createObserveModule } from '@nestjs/observe';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { buildSessionOptions } from './cors.config.js';
 import { UsersModule } from './users/users.module.js';
 import { RemindersModule } from './reminders/reminders.module.js';
 import { CollectionsModule } from './collections/collections.module.js';
@@ -13,8 +14,11 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
   imports: [
-    AuthenticationModule.forRoot({
+    AuthenticationModule.forRootAsync({
       globalGuard: false,
+      useFactory: () => ({
+        session: buildSessionOptions(),
+      }),
     }),
     ScheduleModule.forRoot(),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
